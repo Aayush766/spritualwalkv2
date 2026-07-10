@@ -1,21 +1,26 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Calendar, Users, Home } from "lucide-react";
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from "react-leaflet";
-import L from "leaflet";
+import dynamic from "next/dynamic";
 
-// Fix Leaflet's default marker asset paths dynamically for Next.js
-import "leaflet/dist/leaflet.css";
+// Dynamic import bypasses Next SSR execution layer for browser-only code
+const MapComponent = dynamic(() => import("@/components/MapComponent"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-full bg-[#F5EDE0]/40 flex items-center justify-center font-mono text-xs text-[#807664]">
+      Assembling Geographic Matrix...
+    </div>
+  ),
+});
 
 const fieldClass =
   "w-full bg-transparent border-b border-[#EADFC9] focus:border-[#BA9444] outline-none py-3 text-[#1C1A17] placeholder:text-[#807664]/50 transition-colors duration-300 text-sm font-sans font-light";
 
-// Real geographic coordinates tracking your 12-day journey path sequentially
 const pathLocations = [
   { day: "01", name: "Delhi", coords: [28.6139, 77.2090] as [number, number] },
-  { day: "02", name: "Bodh Gaya", coords: [24.6961, 84.9913] as [number, number] }, // simplified day marker split for map readability
+  { day: "02", name: "Bodh Gaya", coords: [24.6961, 84.9913] as [number, number] },
   { day: "04", name: "Rajgir", coords: [25.0300, 85.4192] as [number, number] },
   { day: "05", name: "Nalanda", coords: [25.1311, 85.4449] as [number, number] },
   { day: "06", name: "Vaishali", coords: [25.9892, 85.1256] as [number, number] },
@@ -25,55 +30,9 @@ const pathLocations = [
   { day: "11", name: "Varanasi", coords: [25.3176, 83.0062] as [number, number] },
 ];
 
-// Refactored to inject the structured itinerary days directly over the live marker vectors
-const createCustomIcon = (day: string, isHovered: boolean) => {
-  return L.divIcon({
-    className: "custom-map-marker-badge",
-    html: `
-      <div style="
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: ${isHovered ? "26px" : "22px"}; 
-        height: ${isHovered ? "26px" : "22px"}; 
-        background: ${isHovered ? "#12110F" : "#BA9444"}; 
-        border: 2px solid #FCFAF7; 
-        border-radius: 50%; 
-        box-shadow: 0 4px 10px rgba(112,84,28,0.15);
-        color: #FCFAF7;
-        font-family: monospace;
-        font-size: ${isHovered ? "10px" : "9px"};
-        font-weight: 600;
-        transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
-      ">
-        ${day}
-      </div>
-    `,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
-  });
-};
-
-function MapRecenter({ coords }: { coords: [number, number] | null }) {
-  const map = useMap();
-  useEffect(() => {
-    if (coords) {
-      map.setView(coords, 7, { animate: true, duration: 0.8 });
-    } else {
-      map.setView([26.5, 81.5], 5.5, { animate: true, duration: 0.8 });
-    }
-  }, [coords, map]);
-  return null;
-}
-
 export default function BookingForm() {
   const [submitted, setSubmitted] = useState(false);
   const [activeStation, setActiveStation] = useState<typeof pathLocations[number] | null>(null);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -86,7 +45,6 @@ export default function BookingForm() {
     <section id="booking" className="relative bg-[#FAF8F5] text-[#1C1A17] py-24 md:py-36 overflow-hidden">
       <div className="max-w-6xl mx-auto px-6 relative z-10">
         
-        {/* EDITORIAL HEADER */}
         <div className="flex flex-col border-b border-[#EADFC9] pb-10 mb-16 md:mb-24">
           <p className="text-xs font-mono text-[#807664] uppercase tracking-widest mb-3">
             Begin Your Pilgrimage
@@ -99,10 +57,8 @@ export default function BookingForm() {
           </h2>
         </div>
 
-        {/* DOUBLE COLUMN MASTER GRID */}
         <div className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-          
-          {/* LEFT COLUMN: REGISTRATION FORM */}
+          {/* LEFT COLUMN: FORM */}
           <div className="lg:col-span-5 w-full">
             {submitted ? (
               <motion.div
@@ -157,54 +113,15 @@ export default function BookingForm() {
             )}
           </div>
 
-          {/* RIGHT COLUMN: REAL MAP INTEGRATION */}
+          {/* RIGHT COLUMN: REAL MAP (DYNAMISED) */}
           <div className="lg:col-span-7 space-y-6 lg:sticky lg:top-32">
-            
             <div className="w-full aspect-[4/3] rounded-xl border border-[#EADFC9] bg-[#FCFAF7] shadow-sm relative overflow-hidden z-20">
-              {mounted ? (
-                <MapContainer 
-                  center={[26.5, 81.5]} 
-                  zoom={5.5} 
-                  className="w-full h-full"
-                  zoomControl={false}
-                >
-                  <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-                    url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-                  />
+              <MapComponent 
+                pathLocations={pathLocations}
+                activeStation={activeStation}
+                polylinePositions={polylinePositions}
+              />
 
-                  <MapRecenter coords={activeStation ? activeStation.coords : null} />
-
-                  <Polyline 
-                    positions={polylinePositions} 
-                    color="#BA9444" 
-                    weight={2} 
-                    dashArray="4, 6"
-                  />
-
-                  {pathLocations.map((loc) => {
-                    const isHovered = activeStation?.name === loc.name;
-                    return (
-                      <Marker
-                        key={loc.name}
-                        position={loc.coords}
-                        icon={createCustomIcon(loc.day, isHovered)}
-                      >
-                        <Popup className="font-sans text-xs">
-                          <strong className="font-serif text-sm block text-[#12110F]">{loc.name}</strong>
-                          <span className="text-[#927334] font-mono text-[10px]">Station Corridor — Day {loc.day}</span>
-                        </Popup>
-                      </Marker>
-                    );
-                  })}
-                </MapContainer>
-              ) : (
-                <div className="w-full h-full bg-[#F5EDE0]/40 flex items-center justify-center font-mono text-xs text-[#807664]">
-                  Assembling Geographic Matrix...
-                </div>
-              )}
-
-              {/* FLOATING CONTEXT DISPLAY */}
               <div className="absolute bottom-4 left-4 z-[1000] bg-[#FCFAF7]/95 backdrop-blur-sm border border-[#EADFC9] px-4 py-2.5 rounded-lg pointer-events-none shadow-sm">
                 <span className="text-[9px] font-mono tracking-widest text-[#807664] block uppercase">Active Alignment Track</span>
                 <span className="font-serif italic text-sm text-[#BA9444] block">
@@ -213,7 +130,6 @@ export default function BookingForm() {
               </div>
             </div>
 
-            {/* SELECTION TRACKER GRID CARDS */}
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
               {pathLocations.map((loc) => (
                 <div
@@ -231,9 +147,7 @@ export default function BookingForm() {
                 </div>
               ))}
             </div>
-
           </div>
-
         </div>
       </div>
     </section>
